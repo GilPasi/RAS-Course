@@ -1,6 +1,5 @@
 1. Create a package
-2. Create the report
-3. Watch again the video and assure everything is in the assignment
-4. Make sure all requirements from README exits
+2. Create the report (watch video), Watch again the video and assure everything is in the assignment
+3. Make sure all requirements from README exits
 
 
