@@ -1,8 +1,12 @@
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 
 def view_configuration_space(grid, cspace, samples=None,
-                             resolution=0.025, path=None):
+                             resolution=0.025, path=None, graph=None,
+                             save_path='assignments/hw02/my_solution/student_solution/student_solution/hw02_cspace.png'):
+
     height, width = grid.shape
 
     extent = (0, width * resolution,
@@ -51,6 +55,21 @@ def view_configuration_space(grid, cspace, samples=None,
             label='PRM samples'
         )
 
+        # Draw PRM roadmap edges in the background
+        if graph is not None:
+            for u, neighbors in graph.items():
+                for v in neighbors:
+                    if u < v:
+                        axes[1].plot(
+                            [x[u], x[v]],
+                            [y[u], y[v]],
+                            color='lightgray',
+                            linewidth=0.6,
+                            alpha=0.7,
+                            zorder=1
+                        )
+
+
         # Display A* path if available
         if path is not None and len(path) > 0:
             path_points = samples[path]
@@ -66,22 +85,21 @@ def view_configuration_space(grid, cspace, samples=None,
                 zorder=3
             )
 
-            # Start point
+        # Always draw Start (index 0) and Goal (index 1)
+        if len(samples) >= 2:
             axes[1].scatter(
-                path_x[0], path_y[0],
+                x[0], y[0],
                 color='green', s=100,
                 label='Start', zorder=4
             )
-
-            # Goal point
             axes[1].scatter(
-                path_x[-1], path_y[-1],
+                x[1], y[1],
                 color='orange', s=100,
                 marker='*',
                 label='Goal', zorder=4
             )
 
-        axes[1].legend()
+        axes[1].legend(loc='upper right')
 
     for ax in axes:
         ax.set_xlabel('X (m)')
@@ -89,4 +107,5 @@ def view_configuration_space(grid, cspace, samples=None,
         ax.set_aspect('equal')
 
     plt.tight_layout()
-    plt.show()
+    plt.savefig(save_path)
+    plt.close(fig)

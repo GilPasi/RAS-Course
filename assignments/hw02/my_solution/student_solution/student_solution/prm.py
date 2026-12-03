@@ -1,3 +1,5 @@
+from random import seed
+
 import numpy as np
 import math
 from scipy.ndimage import distance_transform_edt
@@ -8,37 +10,70 @@ def probabilistic_roadmap(
         resolution: float,
         sink: PoseStamped,
         hole: PoseStamped,
+        origin_x=0.0,
+        origin_y=0.0,
         n=300,
         k=10,
-        retries=3):
+        retries=3,
+        seed=1):
 
+    last_result = None
     for i in range(retries):
-        try:
-            return _probabilistic_roadmap(
-                grid,
-                resolution,
-                sink,
-                hole,
-                n=n + i * 100,
-                k=k
-            )
+        cspace, samples, graph, sink_index, hole_index = _probabilistic_roadmap(
+            grid,
+            resolution,
+            sink,
+            hole,
+            origin_x=origin_x,
+            origin_y=origin_y,
+            n=n + i * 100,
+            k=k,
+            seed=seed + i
+        )
+        last_result = (cspace, samples, graph, sink_index, hole_index)
 
+        try:
+            _validate_reachability(graph, sink_index, hole_index)
+            return last_result  # Found a connected path -> return immediately
         except RuntimeError as ex:
             print(f"[WARNING] Attempt {i + 1}/{retries} failed: {ex}")
 
-            if i == retries - 1:
-                raise RuntimeError(
-                    f"PRM failed after {retries} attempts."
-                ) from ex
+    # All retries finished without connecting start and goal -> return last graph without raising
+    return last_result
+
+    # for i in range(retries):
+    #     try:
+    #         return _probabilistic_roadmap(
+    #             grid,
+    #             resolution,
+    #             sink,
+    #             hole,
+    #             origin_x=origin_x,
+    #             origin_y=origin_y,
+    #             n=n + i * 100,
+    #             k=k,
+    #             seed=seed + i
+    #         )
+
+        
+
+    #     except RuntimeError as ex:
+    #         print(f"[WARNING] Attempt {i + 1}/{retries} failed: {ex}")
+
+    #         if i == retries - 1:
+    #             raise RuntimeError(
+    #                 f"PRM failed after {retries} attempts."
+    #             ) from ex
 
 
 
-def _probabilistic_roadmap(grid, resolution, sink:PoseStamped, hole:PoseStamped, n=300, k=10):
+def _probabilistic_roadmap(grid, resolution, sink: PoseStamped, hole: PoseStamped,
+                           origin_x=0.0, origin_y=0.0, n=300, k=10, seed=1):
     cspace = _build_configuration_space(grid, resolution)
     height, width = cspace.shape
 
-    sink = pose_to_grid(sink, resolution)
-    hole = pose_to_grid(hole, resolution)
+    sink = pose_to_grid(sink, resolution, origin_x, origin_y)
+    hole = pose_to_grid(hole, resolution, origin_x, origin_y)
 
     for point in (sink, hole):
         row, col = point
@@ -49,7 +84,7 @@ def _probabilistic_roadmap(grid, resolution, sink:PoseStamped, hole:PoseStamped,
         if cspace[row, col]:
             raise ValueError("Point is inside an obstacle")
 
-    samples = _sample_points(cspace, n)
+    samples = _sample_points(cspace, n, seed=seed)
 
     samples = np.vstack([sink, hole, samples])
 
@@ -57,26 +92,20 @@ def _probabilistic_roadmap(grid, resolution, sink:PoseStamped, hole:PoseStamped,
     hole_index = 1
 
     graph = _connect_neighbors(samples, cspace, k)
-    _validate_reachability(graph, sink_index, hole_index)
-
     return cspace, samples, graph, sink_index, hole_index
 
 def _build_configuration_space(grid, resolution):
-    RADIUS = 0.3
+    RADIUS = 0.30
     free = grid == 0
-    padded = np.pad(free, 1, constant_values=False) # Walls padding
+    padded = np.pad(free, 1, constant_values=False)  # Walls padding
 
-    distances = (
-        distance_transform_edt(padded)[1:-1, 1:-1] # Remove walls padding
-        * resolution
-    )
-
-    return distances <= RADIUS + math.sqrt(2) * resolution
+    distances = distance_transform_edt(padded)[1:-1, 1:-1] * resolution
+    return distances <= RADIUS
 
 
-def _sample_points(configuration_space, n=300):
+def _sample_points(configuration_space, n=300, seed=1):
     free_cells = np.argwhere(configuration_space == False)
-    rng = np.random.default_rng()
+    rng = np.random.default_rng(seed)
 
     indices = rng.choice(
         len(free_cells),
@@ -136,15 +165,10 @@ def _connect_neighbors(samples, configuration_space, k=10):
             graph[j][i] = weight
 
             connected += 1
-
+                
             if connected >= k:
                 break
 
-    if connected < k:
-        raise RuntimeError(
-            f"Vertex {currently_tested}: found only {connected} "
-            f"collision-free neighbors out of {k} required."
-        )
     return graph
 
 

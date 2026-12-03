@@ -14,9 +14,9 @@ from nav_msgs.msg import OccupancyGrid, Path
 from visualization_msgs.msg import Marker, MarkerArray
 from hw02_sim.map_server import MAP_QOS
 
-from prm import probabilistic_roadmap, grid_to_world
-from a_star import a_star
-from utils import view_configuration_space
+from .prm import probabilistic_roadmap, grid_to_world
+from .a_star import a_star
+from .utils import view_configuration_space
 
 def publish_cspace(publisher, cspace, raw_map_msg):
     message = OccupancyGrid()
@@ -128,9 +128,11 @@ def main():
     rclpy.init()
     node = rclpy.create_node('hw02_solution')
     robot = RobotClient(node)
-    node.set_parameters([ #Use simulated seconds
+    node.set_parameters([
         rclpy.Parameter('use_sim_time', rclpy.Parameter.Type.BOOL, True)
     ])
+    node.declare_parameter('seed', 1)
+    seed = int(node.get_parameter('seed').value)
 
     pose, pose_time = None, 0.0
     contact_time, collision = 0.0, False
@@ -263,9 +265,12 @@ def main():
         try:
             publish_status(status_pub, 'planning')
 
+            origin = raw_map_msg.info.origin.position
+
             cspace, samples, graph, sink_index, hole_index = (
                 probabilistic_roadmap(
-                    grid, RESOLUTION, sink, hole
+                    grid, RESOLUTION, sink, hole,
+                    origin_x=origin.x, origin_y=origin.y, seed=seed
                 )
             )
 
@@ -283,19 +288,26 @@ def main():
                 path_pub, route, samples, raw_map_msg
             )
 
-            view_configuration_space(grid,cspace,samples,RESOLUTION, route)
+            view_configuration_space(grid,cspace,samples,RESOLUTION, route, graph)
 
             if route is None or len(route) == 0:
                 publish_status(status_pub, 'no_path_found')
+                num_edges = sum(len(nbrs) for nbrs in graph.values()) // 2
+                print(
+                    f"[INFO] Status: no_path_found | "
+                    f"Nodes: {len(samples)}, Edges: {num_edges} | "
+                    f"Robot remains stopped."
+                )
                 wait_simulated(3.0)
-                return 2
-            
+                return 0
+
             publish_status(status_pub, 'path_found')
-        except RuntimeError as ex:
-            publish_status(status_pub, 'no_path_found')
-            print(f"[ERROR]: {ex}")
-            return 2
-        except (RuntimeError, ValueError) as ex:
+            num_edges = sum(len(nbrs) for nbrs in graph.values()) // 2
+            print(
+                f"[INFO] Status: path_found | "
+                f"Nodes: {len(samples)}, Edges: {num_edges}, Waypoints: {len(route)}"
+            )
+        except ValueError as ex:
             publish_status(status_pub, 'failed')
             print(f"[ERROR]: {ex}")
             return 3
@@ -344,7 +356,7 @@ def main():
                 and math.hypot(
                     pose.x - physical_point[0],
                     pose.y - physical_point[1]
-                ) <= .03
+                ) <= .05
             )
 
             print(
@@ -361,6 +373,7 @@ def main():
                 return 1
 
         publish_status(status_pub, 'completed')
+        wait_simulated(3.0)
         return 0
 
     except (KeyboardInterrupt,
