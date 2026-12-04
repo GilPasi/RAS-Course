@@ -22,7 +22,6 @@ def test_grid_world_conversions_with_origin():
     resolution = 0.025
     origin_x, origin_y = -2.0, 1.5
 
-    # Convert from world coordinates to grid cell and back to cell center
     pose = _make_pose(-2.0 + 10 * resolution + 0.005, 1.5 + 20 * resolution + 0.005)
     row, col = pose_to_grid(pose, resolution, origin_x, origin_y)
     assert (row, col) == (20, 10)
@@ -35,36 +34,31 @@ def test_grid_world_conversions_with_origin():
 def test_cspace_inflation():
     resolution = 0.025
     grid = np.zeros((100, 100), dtype=np.int8)
-    grid[50, 50] = 100  # Single obstacle at center
+    grid[50, 50] = 100
 
     cspace = _build_configuration_space(grid, resolution)
 
-    # Obstacle cell and boundary at within 0.30 m (11 cells - 0.275m) -> occupied (True)
+    # inside inflation radius (0.30m)
     assert bool(cspace[50, 50]) is True
     assert bool(cspace[50, 61]) is True
 
-    # Just outside 0.30 m at 0.325 m (13 cells) -> free (False)
+    # outside inflation radius
     assert bool(cspace[50, 63]) is False
 
 
 def test_edge_collision_checking():
     cspace = np.zeros((40, 40), dtype=bool)
-    # Vertical wall at column 20 blocking left-to-right passage
-    cspace[:, 20] = True
+    cspace[:, 20] = True  # vertical wall
 
     p_left = np.array([15, 5])
     p_right = np.array([15, 35])
-    p_same_side = np.array([25, 10])
+    p_left_2 = np.array([25, 10])
 
-    # Both endpoints are free, but the connecting edge crosses the wall -> False
     assert is_collision_free(p_left, p_right, cspace) is False
-
-    # Edge on the same side of the wall -> True
-    assert is_collision_free(p_left, p_same_side, cspace) is True
+    assert is_collision_free(p_left, p_left_2, cspace) is True
 
 
 def test_a_star_shortest_path_and_disconnected():
-    # Adjacency dict-of-dicts graph as expected by a_star
     samples = np.array([
         [0, 0],
         [0, 1],
@@ -81,7 +75,7 @@ def test_a_star_shortest_path_and_disconnected():
     path = a_star(graph, samples, 0, 3)
     assert path == [0, 1, 2, 3]
 
-    # Disconnected graph with no path to goal -> must return None
+    # disconnected graph
     disconnected_graph = {
         0: {1: 1.0},
         1: {0: 1.0},

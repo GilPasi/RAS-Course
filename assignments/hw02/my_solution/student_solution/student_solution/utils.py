@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 
 def view_configuration_space(grid, cspace, samples=None,
                              resolution=0.025, path=None, graph=None,
-                             save_path='assignments/hw02/my_solution/student_solution/student_solution/hw02_cspace.png'):
+                             save_path='assignments/hw02/my_solution/student_solution/figures/hw02_cspace.png'):
 
     height, width = grid.shape
 
