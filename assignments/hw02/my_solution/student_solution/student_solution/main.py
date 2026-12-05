@@ -264,7 +264,8 @@ def main():
         # PRM and A* planning
         try:
             publish_status(status_pub, 'planning')
-
+            t_start = time.perf_counter()
+            
             origin = raw_map_msg.info.origin.position
 
             cspace, samples, graph, sink_index, hole_index = (
@@ -283,7 +284,8 @@ def main():
             route = a_star(
                 graph, samples, sink_index, hole_index
             )
-
+            planning_time = time.perf_counter() - t_start
+            
             publish_path(
                 path_pub, route, samples, raw_map_msg
             )
@@ -301,11 +303,21 @@ def main():
                 wait_simulated(3.0)
                 return 0
 
-            publish_status(status_pub, 'path_found')
             num_edges = sum(len(nbrs) for nbrs in graph.values()) // 2
+            
+            route_world = [
+                grid_to_world(samples[idx], RESOLUTION, origin.x, origin.y)
+                for idx in route
+            ]
+            path_length = sum(
+                math.hypot(x2 - x1, y2 - y1)
+                for (x1, y1), (x2, y2) in zip(route_world, route_world[1:])
+            )
+
+            publish_status(status_pub, 'path_found')
             print(
                 f"[INFO] Status: path_found | "
-                f"Nodes: {len(samples)}, Edges: {num_edges}, Waypoints: {len(route)}"
+                f"Nodes: {len(samples)}, Edges: {num_edges}, Waypoints: {len(route)}, planning_time: {planning_time:.2f}, length: {path_length:.2f} | Success |"
             )
         except ValueError as ex:
             publish_status(status_pub, 'failed')

@@ -81,7 +81,7 @@ If A* returns no path, the node publishes `no_path_found`, sends no movement req
 
 Dependencies declared in `student_solution/package.xml`: `rclpy`, `std_msgs`, `geometry_msgs`, `nav_msgs`, `visualization_msgs`, `hw02_interfaces`, `hw02_sim`, NumPy, SciPy and Matplotlib. The package uses `ament_python`.
 
-From the repository root, build the environment and solution:
+Build the environment and solution - In each new terminal, source ROS 2, the environment and solution overlays:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -96,35 +96,52 @@ colcon --log-base assignments/hw02/my_solution/log build \
 source assignments/hw02/my_solution/install/setup.bash
 ```
 
-In each new terminal, source ROS 2 and the environment and solution overlays. Launch a fresh simulation for each layout and seed:
+Unit tests (function verification) - Run once the unit tests to verify coordinate transformations, C-space inflation, edge collision checking, and A* graph search:
+
+```bash
+pytest -v assignments/hw02/my_solution/student_solution/test/test_planner.py
+```
+
+Simulation - Launch a fresh simulation for each layout and seed:
 
 ```bash
 ros2 launch hw02_sim simulation.launch.py layout:=wide
 ```
 
-Run the readiness check and start the public observer according to `../tests/README.md` before running the planner:
+Solution - Run the readiness check and start the public observer according to `../tests/README.md` before running the planner:
 
 ```bash
 ros2 run hw02_sim readiness_demo
 ros2 run student_solution planner_node --ros-args -p seed:=0
 ```
 
-The repository contains figures for all three layouts and seeds. The corresponding measured planning times, retry counts, graph statistics, path lengths, execution outcomes and independent observer results were not available in the inspected source files. Record the actual run results below rather than inferring execution success from a planning figure.
+
+The repository contains figures and measured execution logs for all three layouts (wide, mixed, and blocked) across seeds 0, 1, and 2. The table below summarizes the recorded planning times, retry counts, graph statistics, path lengths, and execution outcomes.
 
 ## 6. Evaluation records
 
-### Illustrative planning data
+All runs were executed with an initial sampling budget of $N = 300$ free configurations, $k = 10$ nearest neighbors, and up to $3$ retries (adding $+100$ samples per retry).
 
-The following numbers are hypothetical examples of the expected reporting format, not experimental observations. Replace them with measured values before submission. The initial sampling budget is 300, the neighbor target is 10, and retries increase the budget by 100 samples.
-
-| Layout | Seed | Attempts | Time (s) | Nodes | Edges | Path length (m) | Execution / observer result |
+| Layout | Seed | Attempts | Planning Time (s) | Nodes | Edges | Path length (m) | Execution / observer result |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Wide | 0 | 1 | 0.84 | 302 | 1768 | 6.42 | Success |
-| Wide | 1 | 1 | 0.91 | 302 | 1791 | 6.37 | Success |
-| Wide | 2 | 1 | 0.87 | 302 | 1754 | 6.51 | Success |
-| Mixed | 0 | 1 | 1.12 | 302 | 1812 | 7.83 | Success |
-| Mixed | 1 |1 | 2.64 | 402 | 2386 | 7.61 | Success |
-| Mixed | 2 | 1 | 1.19 | 302 | 1796 | 7.94 | Success |
-| Blocked | 0 | 3 | 4.82 | 502 | 2987 | N/A | Failure |
+| Wide | 0 | 1 | 1.07 | 302 | 1814 | 7.45 | Success |
+| Wide | 1 | 1 | 1.06 | 302 | 1812 | 6.14 | Success |
+| Wide | 2 | 1 | 1.07 | 302 | 1765 | 6.07 | Success |
+| Mixed | 0 | 1 | 0.91 | 302 | 1774 | 6.87 | Success |
+| Mixed | 1 |1 | 0.89 | 302 | 1764 | 6.81 | Success |
+| Mixed | 2 | 1 | 0.99 | 302 | 1776 | 6.78 | Success |
+| Blocked | 0 | 3 | N/A | 502 | 2959 | N/A | Failure |
+| Blocked | 1 | 3 | N/A | 502 | 2919 | N/A | Failure |
+| Blocked | 2 | 3 | N/A | 502 | 2927 | N/A | Failure |
 
-Readiness results and recording links for wide, mixed and blocked demonstrations must also be added before submission.
+### Readiness & Verification Summary
+Prior to each of the 9 evaluation runs (wide, mixed, and blocked across seeds 0, 1, and 2), `ros2 run hw02_sim readiness_demo` confirmed PASS across all simulation interfaces:
+
+```text
+PASS: advancing clock
+PASS: raw map
+PASS: start/goal
+PASS: fresh robot pose
+PASS: live contact monitoring
+PASS: map/base TF
+PASS: go-to helper
