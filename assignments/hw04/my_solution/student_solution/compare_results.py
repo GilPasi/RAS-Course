@@ -16,9 +16,7 @@ METHOD_NAMES = {
     "actor_critic": "REINFORCE with Baseline"
 }
 
-INPUT_DIR = (
-    Path(__file__).resolve().parent / "build/hw04"
-)
+INPUT_DIR = Path(__file__).resolve().parent / "build/hw04"
 
 OUTPUT_DIR = (
     Path(__file__).resolve().parent / "results"

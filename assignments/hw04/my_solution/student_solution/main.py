@@ -1,14 +1,15 @@
 import argparse
 import csv
+import json
+import platform
+import time
 from pathlib import Path
 
 import gymnasium as gym
 import matplotlib.pyplot as plt
+import mujoco
 import numpy as np
 import torch
-import json
-import platform
-import mujoco
 
 from networks import setup_policy
 from reinforce import reinforce, actor_critic, sample_action
@@ -53,8 +54,10 @@ def save_logs(logs, path):
         writer = csv.DictWriter(
             file, fieldnames=logs[0].keys()
         )
+
         writer.writeheader()
         writer.writerows(logs)
+
 
 def plot_training(logs, output_path, method, show=True):
     steps = [log["total_steps"] for log in logs]
@@ -95,15 +98,16 @@ def plot_training(logs, output_path, method, show=True):
     plt.legend()
     plt.grid(alpha=0.3)
     plt.tight_layout()
+
     plt.savefig(output_path)
+
     if show:
         plt.show()
+
     plt.close()
 
 
 def main():
-    parser = argparse.ArgumentParser()
-
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
@@ -113,15 +117,20 @@ def main():
     )
 
     parser.add_argument(
-        "--seed", type=int, default=0
+        "--seed",
+        type=int,
+        default=0
     )
 
     parser.add_argument(
-        "--max-steps", type=int, default=500_000
+        "--max-steps",
+        type=int,
+        default=500_000
     )
 
     parser.add_argument(
-        "--no-show", action="store_true"
+        "--no-show",
+        action="store_true"
     )
 
     args = parser.parse_args()
@@ -129,41 +138,32 @@ def main():
     method = args.method
     seed = args.seed
     max_steps = args.max_steps
+
     gamma = 1.0
     episodes_per_update = 10
 
     if max_steps <= 0 or max_steps % 10_000 != 0:
-        parser.error("--max-steps must be a positive multiple of 10000")
+        parser.error(
+            "--max-steps must be a positive multiple of 10000"
+        )
 
     torch.set_num_threads(1)
 
     output_dir = (
-            Path(__file__).resolve().parent
-            / "build"
-            / "hw04"
-            / method
-            / f"seed_{seed}"
-            / f"steps_{max_steps}"
+        Path(__file__).resolve().parent
+        / "build"
+        / "hw04"
+        / method
+        / f"seed_{seed}"
+        / f"steps_{max_steps}"
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    args = parser.parse_args()
-
-    method = args.method
-
-    seed = 0
-    gamma = 1.0
-    max_steps = 500_000
-    episodes_per_update = 10
-
-    torch.set_num_threads(1)
-
-    output_dir = (
-        Path("build/hw04") / method / f"seed_{seed}"
-    )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"\nMethod: {method}")
+    print(f"Seed: {seed}")
+    print(f"Max steps: {max_steps}")
+    print(f"Output directory: {output_dir}")
 
     env = gym.make("Swimmer-v5")
     eval_env = gym.make("Swimmer-v5")
@@ -171,8 +171,6 @@ def main():
     try:
         torch.manual_seed(seed)
         initial_policy, _ = setup_policy()
-
-        print(f"\nMethod: {method}")
 
         print("\nEvaluating initial policy...")
 
@@ -193,6 +191,8 @@ def main():
             else actor_critic
         )
 
+        training_start = time.perf_counter()
+
         policy, logs = train(
             env=env,
             gamma=gamma,
@@ -201,9 +201,15 @@ def main():
             seed=seed
         )
 
+        training_seconds = (
+            time.perf_counter() - training_start
+        )
+
         print("\nEvaluating trained policy...")
 
-        final_returns = evaluate_policy(policy, eval_env)
+        final_returns = evaluate_policy(
+            policy, eval_env
+        )
 
         print("\nEvaluation results")
 
@@ -220,10 +226,12 @@ def main():
         )
 
         improvement = (
-            np.mean(final_returns) - np.mean(initial_returns)
+            np.mean(final_returns)
+            - np.mean(initial_returns)
         )
 
         print(f"Improvement: {improvement:.2f}")
+        print(f"Training time: {training_seconds:.2f} seconds")
 
         torch.save(
             policy.state_dict(),
@@ -262,8 +270,10 @@ def main():
             "max_steps": max_steps,
             "gamma": gamma,
             "episodes_per_update": episodes_per_update,
-            "critic_updates": 20 if method == "actor_critic" else 0,
-            "training_seconds": logs[-1]["elapsed_time"],
+            "critic_updates": (
+                20 if method == "actor_critic" else 0
+            ),
+            "training_seconds": training_seconds,
             "python_version": platform.python_version(),
             "torch_version": str(torch.__version__),
             "numpy_version": np.__version__,
@@ -285,6 +295,8 @@ def main():
             method,
             show=not args.no_show
         )
+
+        print(f"\nAll results saved to: {output_dir}")
 
     finally:
         env.close()
