@@ -52,7 +52,9 @@ def main():
     policy.eval()
 
     env = gym.make(
-        "Swimmer-v5", render_mode="human"
+        "Swimmer-v5",
+        render_mode="human",
+        default_camera_config={"distance": 8.0}
     )
 
     try:

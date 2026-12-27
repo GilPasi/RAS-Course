@@ -113,7 +113,7 @@ def main():
 
     seed = 0
     gamma = 1.0
-    max_steps = 100_000
+    max_steps = 500_000
     episodes_per_update = 10
 
     torch.set_num_threads(1)
