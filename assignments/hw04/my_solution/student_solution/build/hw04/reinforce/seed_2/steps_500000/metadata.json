@@ -1,0 +1,19 @@
+{
+    "method": "reinforce",
+    "seed": 2,
+    "max_steps": 500000,
+    "gamma": 1.0,
+    "episodes_per_update": 10,
+    "critic_updates": 0,
+    "training_seconds": 406.64951264200135,
+    "python_version": "3.12.3",
+    "torch_version": "2.10.0+cpu",
+    "numpy_version": "2.2.6",
+    "gymnasium_version": "1.2.3",
+    "mujoco_version": "3.15.0",
+    "platform": "Linux-7.0.0-44-generic-aarch64-with-glibc2.39",
+    "processor": "aarch64",
+    "architecture": "aarch64",
+    "device": "cpu",
+    "torch_threads": 1
+}
