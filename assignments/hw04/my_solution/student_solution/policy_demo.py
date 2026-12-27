@@ -29,6 +29,10 @@ def main():
         "--untrained", action="store_true"
     )
 
+    parser.add_argument(
+        "--max-steps", type=int, default=500_000
+    )
+
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -37,10 +41,13 @@ def main():
 
     if not args.untrained:
         checkpoint_path = (
-            Path("build/hw04")
-            / args.method
-            / f"seed_{args.seed}"
-            / "policy.pt"
+                Path(__file__).resolve().parent
+                / "build"
+                / "hw04"
+                / args.method
+                / f"seed_{args.seed}"
+                / f"steps_{args.max_steps}"
+                / "policy.pt"
         )
 
         policy.load_state_dict(

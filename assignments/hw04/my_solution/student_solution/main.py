@@ -6,6 +6,9 @@ import gymnasium as gym
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+import json
+import platform
+import mujoco
 
 from networks import setup_policy
 from reinforce import reinforce, actor_critic, sample_action
@@ -53,8 +56,7 @@ def save_logs(logs, path):
         writer.writeheader()
         writer.writerows(logs)
 
-
-def plot_training(logs, output_path, method):
+def plot_training(logs, output_path, method, show=True):
     steps = [log["total_steps"] for log in logs]
     returns = [log["episode_return"] for log in logs]
 
@@ -94,11 +96,14 @@ def plot_training(logs, output_path, method):
     plt.grid(alpha=0.3)
     plt.tight_layout()
     plt.savefig(output_path)
-    plt.show()
+    if show:
+        plt.show()
     plt.close()
 
 
 def main():
+    parser = argparse.ArgumentParser()
+
     parser = argparse.ArgumentParser()
 
     parser.add_argument(
@@ -106,6 +111,42 @@ def main():
         choices=["reinforce", "actor_critic"],
         default="reinforce"
     )
+
+    parser.add_argument(
+        "--seed", type=int, default=0
+    )
+
+    parser.add_argument(
+        "--max-steps", type=int, default=500_000
+    )
+
+    parser.add_argument(
+        "--no-show", action="store_true"
+    )
+
+    args = parser.parse_args()
+
+    method = args.method
+    seed = args.seed
+    max_steps = args.max_steps
+    gamma = 1.0
+    episodes_per_update = 10
+
+    if max_steps <= 0 or max_steps % 10_000 != 0:
+        parser.error("--max-steps must be a positive multiple of 10000")
+
+    torch.set_num_threads(1)
+
+    output_dir = (
+            Path(__file__).resolve().parent
+            / "build"
+            / "hw04"
+            / method
+            / f"seed_{seed}"
+            / f"steps_{max_steps}"
+    )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     args = parser.parse_args()
 
@@ -215,10 +256,34 @@ def main():
             output_dir / "evaluation_logs.csv"
         )
 
+        metadata = {
+            "method": method,
+            "seed": seed,
+            "max_steps": max_steps,
+            "gamma": gamma,
+            "episodes_per_update": episodes_per_update,
+            "critic_updates": 20 if method == "actor_critic" else 0,
+            "training_seconds": logs[-1]["elapsed_time"],
+            "python_version": platform.python_version(),
+            "torch_version": str(torch.__version__),
+            "numpy_version": np.__version__,
+            "gymnasium_version": gym.__version__,
+            "mujoco_version": mujoco.__version__,
+            "platform": platform.platform(),
+            "processor": platform.processor(),
+            "architecture": platform.machine(),
+            "device": "cpu",
+            "torch_threads": torch.get_num_threads()
+        }
+
+        with open(output_dir / "metadata.json", "w") as file:
+            json.dump(metadata, file, indent=4)
+
         plot_training(
             logs,
             output_dir / "training_curve.png",
-            method
+            method,
+            show=not args.no_show
         )
 
     finally:
