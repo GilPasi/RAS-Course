@@ -1,4 +1,4 @@
-
+import argparse
 import csv
 from pathlib import Path
 
@@ -8,19 +8,17 @@ import numpy as np
 import torch
 
 from networks import setup_policy
-from reinforce import reinforce, sample_action
+from reinforce import reinforce, actor_critic, sample_action
 
 
 def evaluate_policy(network, env, num_episodes=10):
     episode_returns = []
 
-    # Keep evaluation RNG separate from training RNG.
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(30000)
 
         with torch.no_grad():
             for episode in range(num_episodes):
-
                 observation, _ = env.reset(
                     seed=30000 + episode
                 )
@@ -30,7 +28,6 @@ def evaluate_policy(network, env, num_episodes=10):
                 episode_return = 0
 
                 while not terminated and not truncated:
-
                     state = torch.tensor(
                         observation, dtype=torch.float32
                     )
@@ -53,20 +50,18 @@ def save_logs(logs, path):
         writer = csv.DictWriter(
             file, fieldnames=logs[0].keys()
         )
-
         writer.writeheader()
         writer.writerows(logs)
 
 
-def plot_training(logs, output_path):
+def plot_training(logs, output_path, method):
     steps = [log["total_steps"] for log in logs]
     returns = [log["episode_return"] for log in logs]
 
     plt.figure(figsize=(10, 5))
 
     plt.plot(
-        steps,
-        returns,
+        steps, returns,
         alpha=0.3,
         label="Episode return"
     )
@@ -86,19 +81,36 @@ def plot_training(logs, output_path):
             label="Moving average (10 episodes)"
         )
 
+    method_name = (
+        "Vanilla REINFORCE"
+        if method == "reinforce"
+        else "REINFORCE with Baseline"
+    )
+
     plt.xlabel("Environment steps")
     plt.ylabel("Episode return")
-    plt.title("Vanilla REINFORCE - Swimmer-v5")
+    plt.title(f"{method_name} - Swimmer-v5")
     plt.legend()
     plt.grid(alpha=0.3)
     plt.tight_layout()
-
     plt.savefig(output_path)
     plt.show()
     plt.close()
 
 
 def main():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--method",
+        choices=["reinforce", "actor_critic"],
+        default="reinforce"
+    )
+
+    args = parser.parse_args()
+
+    method = args.method
+
     seed = 0
     gamma = 1.0
     max_steps = 100_000
@@ -106,16 +118,20 @@ def main():
 
     torch.set_num_threads(1)
 
-    output_dir = Path("build/hw04/reinforce") / f"seed_{seed}"
+    output_dir = (
+        Path("build/hw04") / method / f"seed_{seed}"
+    )
+
     output_dir.mkdir(parents=True, exist_ok=True)
 
     env = gym.make("Swimmer-v5")
     eval_env = gym.make("Swimmer-v5")
 
     try:
-        # Reproduce the initial training policy.
         torch.manual_seed(seed)
         initial_policy, _ = setup_policy()
+
+        print(f"\nMethod: {method}")
 
         print("\nEvaluating initial policy...")
 
@@ -130,7 +146,13 @@ def main():
 
         print("\nStarting training...")
 
-        policy, logs = reinforce(
+        train = (
+            reinforce
+            if method == "reinforce"
+            else actor_critic
+        )
+
+        policy, logs = train(
             env=env,
             gamma=gamma,
             max_steps=max_steps,
@@ -140,26 +162,24 @@ def main():
 
         print("\nEvaluating trained policy...")
 
-        final_returns = evaluate_policy(
-            policy, eval_env
-        )
+        final_returns = evaluate_policy(policy, eval_env)
 
         print("\nEvaluation results")
+
         print(
             f"Before training: "
-            f"{np.mean(initial_returns):.2f} "
-            f"+/- {np.std(initial_returns, ddof=1):.2f}"
+            f"{np.mean(initial_returns):.2f} +/- "
+            f"{np.std(initial_returns, ddof=1):.2f}"
         )
 
         print(
             f"After training:  "
-            f"{np.mean(final_returns):.2f} "
-            f"+/- {np.std(final_returns, ddof=1):.2f}"
+            f"{np.mean(final_returns):.2f} +/- "
+            f"{np.std(final_returns, ddof=1):.2f}"
         )
 
         improvement = (
-            np.mean(final_returns)
-            - np.mean(initial_returns)
+            np.mean(final_returns) - np.mean(initial_returns)
         )
 
         print(f"Improvement: {improvement:.2f}")
@@ -197,7 +217,8 @@ def main():
 
         plot_training(
             logs,
-            output_dir / "training_curve.png"
+            output_dir / "training_curve.png",
+            method
         )
 
     finally:
