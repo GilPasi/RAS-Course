@@ -54,16 +54,20 @@ class ValueNetwork(nn.Module):
         value = self.network(state)
         return value.squeeze(-1)
 
-def setup_networks():
-    policy = PolicyNetwork()
-    value = ValueNetwork()
 
-    policy_optimizer = torch.optim.Adam(
+def setup_policy():
+    policy = PolicyNetwork()
+    optimizer = torch.optim.Adam(
         policy.parameters(), lr=0.003
     )
 
-    value_optimizer = torch.optim.Adam(
+    return policy, optimizer
+
+
+def setup_value():
+    value = ValueNetwork()
+    optimizer = torch.optim.Adam(
         value.parameters(), lr=0.01
     )
 
-    return policy, value, policy_optimizer, value_optimizer
+    return value, optimizer
